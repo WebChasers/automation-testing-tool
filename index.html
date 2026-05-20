@@ -1,0 +1,237 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>VeroFlow - Mobile App Testing</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+
+        body {
+            font-family: 'Segoe UI', sans-serif;
+            background: #0f0f1a;
+            color: #e0e0e0;
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            padding: 40px 20px;
+        }
+
+        h1 { font-size: 2.2rem; color: #7c6aff; margin-bottom: 6px; }
+        .subtitle { color: #888; margin-bottom: 36px; }
+
+        .card {
+            background: #1a1a2e;
+            border: 1px solid #2a2a4a;
+            border-radius: 16px;
+            padding: 36px;
+            width: 100%;
+            max-width: 580px;
+            margin-bottom: 30px;
+        }
+
+        label {
+            display: block;
+            margin-bottom: 8px;
+            color: #a0a0c0;
+            font-size: 0.85rem;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        .form-group { margin-bottom: 22px; }
+
+        .file-box {
+            border: 2px dashed #3a3a5c;
+            border-radius: 10px;
+            padding: 28px;
+            text-align: center;
+            cursor: pointer;
+            transition: border-color 0.3s;
+        }
+        .file-box:hover { border-color: #7c6aff; }
+        .file-box input { display: none; }
+        .file-name { color: #7c6aff; margin-top: 8px; font-size: 0.9rem; }
+
+        textarea {
+            width: 100%;
+            background: #0f0f1a;
+            border: 1px solid #2a2a4a;
+            border-radius: 10px;
+            padding: 12px;
+            color: #e0e0e0;
+            font-size: 0.95rem;
+            resize: vertical;
+            min-height: 90px;
+            font-family: inherit;
+        }
+        textarea:focus { outline: none; border-color: #7c6aff; }
+
+        button {
+            width: 100%;
+            padding: 15px;
+            background: linear-gradient(135deg, #7c6aff, #5c4adf);
+            color: white;
+            border: none;
+            border-radius: 12px;
+            font-size: 1rem;
+            font-weight: 600;
+            cursor: pointer;
+        }
+        button:disabled { opacity: 0.5; cursor: not-allowed; }
+
+        .status {
+            margin-top: 20px;
+            padding: 14px;
+            border-radius: 10px;
+            display: none;
+            font-size: 0.95rem;
+        }
+        .loading { background:#1a2a3a; border:1px solid #2a4a6a; color:#6aafff; display:block; }
+        .success { background:#1a2a1a; border:1px solid #2a5a2a; color:#6aff8a; display:block; }
+        .error   { background:#2a1a1a; border:1px solid #5a2a2a; color:#ff6a6a; display:block; }
+
+        .results { width: 100%; max-width: 900px; display: none; }
+        .results h2 { color: #7c6aff; margin-bottom: 16px; font-size: 1.3rem; }
+
+        .stats {
+            display: flex;
+            gap: 14px;
+            margin-bottom: 24px;
+            flex-wrap: wrap;
+        }
+        .stat {
+            background: #1a1a2e;
+            border: 1px solid #2a2a4a;
+            border-radius: 10px;
+            padding: 14px 20px;
+            flex: 1;
+            min-width: 130px;
+            text-align: center;
+        }
+        .stat-value { font-size: 1.4rem; font-weight: 700; color: #7c6aff; }
+        .stat-label { font-size: 0.78rem; color: #666; margin-top: 4px; }
+
+        .screenshot-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+            gap: 16px;
+        }
+        .screenshot-grid img {
+            width: 100%;
+            border-radius: 10px;
+            border: 1px solid #2a2a4a;
+        }
+        .screenshot-grid .label {
+            text-align: center;
+            font-size: 0.8rem;
+            color: #888;
+            margin-top: 6px;
+        }
+    </style>
+</head>
+<body>
+
+    <h1> VeroFlow</h1>
+    <p class="subtitle">AI-Powered Mobile App Testing — Phase 1</p>
+
+    <div class="card">
+        <div class="form-group">
+            <label>Upload APK File</label>
+            <div class="file-box" onclick="document.getElementById('apkInput').click()">
+                <input type="file" id="apkInput" accept=".apk" onchange="updateFile(this)">
+                <div style="color:#666;">Click to select your APK file</div>
+                <div class="file-name" id="fileName">No file selected</div>
+            </div>
+        </div>
+
+        <div class="form-group">
+            <label>App Description</label>
+            <textarea id="description" placeholder="Example: This is a login app where users enter username and password."></textarea>
+        </div>
+
+        <button id="startBtn" onclick="startTest()">Install & Capture Screenshots</button>
+        <div class="status" id="status"></div>
+    </div>
+
+    <div class="results" id="results">
+        <h2>Captured Screenshots</h2>
+        <div class="stats" id="stats"></div>
+        <div class="screenshot-grid" id="screenshotGrid"></div>
+    </div>
+
+    <script>
+        function updateFile(input) {
+            document.getElementById("fileName").textContent =
+                input.files[0]?.name || "No file selected";
+        }
+
+        function setStatus(msg, type) {
+            const el = document.getElementById("status");
+            el.textContent = msg;
+            el.className = `status ${type}`;
+        }
+
+        async function startTest() {
+            const apk = document.getElementById("apkInput").files[0];
+            const desc = document.getElementById("description").value.trim();
+
+            if (!apk) { setStatus("❌ Please select an APK file.", "error"); return; }
+            if (!desc) { setStatus("❌ Please enter a description.", "error"); return; }
+
+            document.getElementById("startBtn").disabled = true;
+            document.getElementById("results").style.display = "none";
+            setStatus("⏳ Uploading APK...", "loading");
+
+            const formData = new FormData();
+            formData.append("apk", apk);
+            formData.append("description", desc);
+
+            try {
+                setStatus("📲 Installing APK on emulator and capturing screenshots...", "loading");
+
+                const res = await fetch("http://localhost:8000/test", {
+                    method: "POST",
+                    body: formData
+                });
+
+                const data = await res.json();
+
+                if (data.error) {
+                    setStatus(`❌ Error: ${data.error}`, "error");
+                    return;
+                }
+
+                setStatus("✅ Done! Screenshots captured successfully.", "success");
+
+                // Show stats
+                document.getElementById("stats").innerHTML = `
+                    <div class="stat"><div class="stat-value">${data.screenshots_captured}</div><div class="stat-label">Screenshots</div></div>
+                    <div class="stat"><div class="stat-value">✓</div><div class="stat-label">APK Installed</div></div>
+                    <div class="stat"><div class="stat-value">✓</div><div class="stat-label">App Launched</div></div>
+                `;
+
+                // Show screenshots
+                const grid = document.getElementById("screenshotGrid");
+                grid.innerHTML = "";
+                data.screenshot_urls.forEach((url, i) => {
+                    grid.innerHTML += `
+                        <div>
+                            <img src="${url}" alt="Screenshot ${i+1}">
+                            <div class="label">Screenshot ${i+1}</div>
+                        </div>`;
+                });
+
+                document.getElementById("results").style.display = "block";
+
+            } catch (err) {
+                setStatus(`❌ Cannot connect to backend. Is it running? ${err.message}`, "error");
+            } finally {
+                document.getElementById("startBtn").disabled = false;
+            }
+        }
+    </script>
+
+</body>
+</html>
